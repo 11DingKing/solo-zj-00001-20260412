@@ -47,8 +47,8 @@ class BaseTest:
         assert r.status_code == statuscode, r.text
         return r
 
-    def list_people(self, statuscode: int = 200):
-        r = httpx.get(f"{self.api_url}/people")
+    def list_people(self, statuscode: int = 200, params: dict = None):
+        r = httpx.get(f"{self.api_url}/people", params=params)
         assert r.status_code == statuscode, r.text
         return r
 

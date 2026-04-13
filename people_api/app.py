@@ -4,8 +4,10 @@ FastAPI app definition, initialization and definition of routes
 
 # # Installed # #
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi import status as statuscode
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 # # Package # #
 from .models import *
@@ -23,15 +25,43 @@ app = FastAPI(
 app.middleware("http")(request_handler)
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc):
+    """Handle validation errors with meaningful messages"""
+    errors = []
+    for error in exc.errors():
+        field = ".".join(error["loc"]) if error["loc"] else "unknown"
+        message = error["msg"]
+        errors.append(f"{field}: {message}")
+    
+    return JSONResponse(
+        status_code=statuscode.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "message": "Invalid query parameters",
+            "errors": errors
+        }
+    )
+
+
 @app.get(
     "/people",
-    response_model=PeopleRead,
-    description="List all the available persons",
+    response_model=PeoplePaginatedResponse,
+    description="List all the available persons with optional filtering and pagination",
     tags=["people"]
 )
-def _list_people():
-    # TODO Filters
-    return PeopleRepository.list()
+def _list_people(query_params: PersonQuery = Depends()):
+    """List people with optional filtering and pagination"""
+    people, total_count = PeopleRepository.list(query_params)
+    
+    total_pages = (total_count + query_params.per_page - 1) // query_params.per_page
+    
+    return PeoplePaginatedResponse(
+        data=people,
+        page=query_params.page,
+        per_page=query_params.per_page,
+        total=total_count,
+        total_pages=total_pages
+    )
 
 
 @app.get(
